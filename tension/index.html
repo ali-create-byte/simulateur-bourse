@@ -75,6 +75,7 @@ header h1{font-size:clamp(36px,6vw,52px)}
 .when{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .when input,#f-note{width:100%;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--field);min-height:48px}
 #f-note{min-height:64px;resize:vertical}
+.fix{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:10px 0 0;color:var(--mute);font-size:15px}.fix .ghost{min-height:44px;padding:6px 14px;color:var(--ink);background:var(--field);direction:ltr}#off-state{font-weight:700;color:var(--ink)}
 #err{color:var(--z5);font-weight:700;margin:12px 0 0;min-height:1em}
 #editing{background:var(--field);border-radius:12px;padding:10px 14px;font-weight:700;margin:0 0 12px}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
@@ -111,6 +112,7 @@ aside{display:grid;gap:18px}
         <div><label class="lab" for="f-date" data-t="date">Date</label><input id="f-date" type="date"></div>
         <div><label class="lab" for="f-time" data-t="time">Heure</label><input id="f-time" type="time"></div>
       </div>
+      <p class="fix"><span data-t="fixT">L’heure n’est pas la bonne ?</span><button class="ghost" id="off-minus" type="button">−1 h</button><button class="ghost" id="off-plus" type="button">+1 h</button><span id="off-state"></span></p>
       <span class="lab" data-t="symT">Vous ressentez quelque chose ?</span>
       <div class="chips" id="chips"></div>
       <label class="lab" for="f-note" data-t="note">Note</label>
@@ -243,11 +245,13 @@ summary{font-weight:700;font-size:20px;cursor:pointer;min-height:44px;display:fl
 
 <script>
 {
-const LK='tension-v1',LANGK='tension-lang';
+const LK='tension-v1',LANGK='tension-lang',OFFK='tension-offset';
+let offH=0;try{const o=parseInt(localStorage.getItem(OFFK)||'0',10);if(Math.abs(o)<=12)offH=o}catch(e){}
+const now=()=>new Date(Date.now()+offH*36e5);
 const SYM=['dizzy','faint','vision','head','chest','breath','tired','ankles'];
 const ZONES=['tres_elevee','elevee','normale','basse','tres_basse'];
 const T={
-fr:{appTitle:'Ma tension',newTitle:'Nouvelle mesure',sys:'Haut',sysS:'systolique',dia:'Bas',diaS:'diastolique',pul:'Pouls',pulS:'facultatif',moment:'Moment',matin:'Matin',soir:'Soir',date:'Date',time:'Heure',symT:'Vous ressentez quelque chose ?',
+fr:{appTitle:'Ma tension',newTitle:'Nouvelle mesure',sys:'Haut',sysS:'systolique',dia:'Bas',diaS:'diastolique',pul:'Pouls',pulS:'facultatif',moment:'Moment',matin:'Matin',soir:'Soir',date:'Date',time:'Heure',fixT:'L’heure n’est pas la bonne ?',offState:'correction : {h} h',symT:'Vous ressentez quelque chose ?',
 sym_dizzy:'Vertiges',sym_faint:'Malaise',sym_vision:'Vue trouble',sym_head:'Mal de tête',sym_chest:'Douleur poitrine',sym_breath:'Essoufflement',sym_tired:'Fatigue',sym_ankles:'Chevilles gonflées',
 note:'Note (facultatif)',noteP:'Ex. : comprimé oublié, mauvaise nuit…',save:'Enregistrer',update:'Enregistrer la modification',cancel:'Annuler',editing:'Modification de la mesure : {d}',
 errNums:'Entrez le chiffre du haut et celui du bas.',errRange:'Ces chiffres semblent inhabituels : vérifiez-les.',errOrder:'Le chiffre du haut doit être plus grand que celui du bas.',errDate:'Choisissez une date.',errSave:"La mesure n'a pas pu être enregistrée. Réessayez.",errQuota:"Espace plein : la mesure n'a pas été enregistrée.",
@@ -271,7 +275,7 @@ st_local:'Les mesures restent sur ce téléphone : elles ne sont envoyées nulle
 bkT:'Sauvegarde',bkHelp:"Les mesures sont gardées seulement sur ce téléphone. Chaque semaine, envoyez la sauvegarde à un proche par WhatsApp : si le téléphone est changé ou effacé, elle permet de tout récupérer.",bkSend:'Envoyer la sauvegarde',bkCopy:'Copier',bkRestoreT:'Récupérer une sauvegarde',bkFile:'Choisir le fichier de sauvegarde',bkPaste:'…ou collez ici le texte de la sauvegarde',bkRestore:'Restaurer le texte collé',bkCopied:'Sauvegarde copiée.',bkShown:'Sauvegarde affichée dans le cadre : sélectionnez-la et copiez-la.',bkDone:'{n} mesure(s) restaurée(s).',bkErr:'Texte de sauvegarde non reconnu.',
 disc:"Ce carnet aide à suivre la tension. Il ne remplace pas l'avis de la cardiologue.",
 rHead:'Tension – semaine du {a} au {b}',rN:'Mesures : {n} (sur {d} jour(s))',rAvg:'Moyenne : {v}',rAvgP:'Moyenne : {v}, pouls {p}',rME:'Matin : {m} · Soir : {e}',rHigh:'Plus haute : {v} ({w})',rLow:'Plus basse : {v} ({w})',rZones:'Répartition : {z}',rSym:'Symptômes : {s}',rNone:'aucun'},
-ar:{appTitle:'ضغط الدم',newTitle:'قياس جديد',sys:'العالي',sysS:'الانقباضي',dia:'المنخفض',diaS:'الانبساطي',pul:'النبض',pulS:'اختياري',moment:'الوقت',matin:'الصباح',soir:'المساء',date:'التاريخ',time:'الساعة',symT:'هل تحسّين بشيء؟',
+ar:{appTitle:'ضغط الدم',newTitle:'قياس جديد',sys:'العالي',sysS:'الانقباضي',dia:'المنخفض',diaS:'الانبساطي',pul:'النبض',pulS:'اختياري',moment:'الوقت',matin:'الصباح',soir:'المساء',date:'التاريخ',time:'الساعة',fixT:'الساعة غير صحيحة؟',offState:'تصحيح: {h} ساعة',symT:'هل تحسّين بشيء؟',
 sym_dizzy:'دوخة',sym_faint:'إغماء',sym_vision:'تشوش الرؤية',sym_head:'صداع',sym_chest:'ألم في الصدر',sym_breath:'ضيق التنفس',sym_tired:'تعب',sym_ankles:'انتفاخ الكاحلين',
 note:'ملاحظة (اختياري)',noteP:'مثلاً: نسيت الدواء، نوم سيئ…',save:'حفظ',update:'حفظ التعديل',cancel:'إلغاء',editing:'تعديل القياس: {d}',
 errNums:'أدخلي الرقم العالي والرقم المنخفض.',errRange:'هذه الأرقام غير معتادة: تحققي منها.',errOrder:'يجب أن يكون الرقم العالي أكبر من الرقم المنخفض.',errDate:'اختاري التاريخ.',errSave:'لم يتم حفظ القياس. حاولي مرة أخرى.',errQuota:'المساحة ممتلئة: لم يتم حفظ القياس.',
@@ -310,7 +314,7 @@ const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
 const addDays=(d,n)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x};
 const monday=d=>addDays(d,-((d.getDay()+6)%7));
-const nowTime=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const nowTime=()=>{const d=now();return pad(d.getHours())+':'+pad(d.getMinutes())};
 const fmtDM=d=>d.getDate()+' '+MON[lang][d.getMonth()];
 const whenTxt=r=>{const d=parse(r.date);return DAYS[lang][d.getDay()]+' '+d.getDate()+(lang==='ar'?'، ':', ')+t(r.moment).toLowerCase()};
 const bp=r=>r.sys+'/'+r.dia;
@@ -324,7 +328,7 @@ function clean(r){
 }
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
-let items=[],mode='local',col=null,ro=false,statusKey='local',weekStart=monday(new Date()),editing=null,timeEdited=false,momentTouched=false,lastSaved=null,lastDeleted=null,toastTimer=0;
+let items=[],mode='local',col=null,ro=false,statusKey='local',weekStart=monday(now()),editing=null,timeEdited=false,momentTouched=false,lastSaved=null,lastDeleted=null,toastTimer=0;
 function loadLocal(){try{const a=JSON.parse(localStorage.getItem(LK)||'[]');return Array.isArray(a)?a.map(clean).filter(okR):[]}catch(e){return []}}
 function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(items))}catch(e){}}
 items=loadLocal();
@@ -348,18 +352,18 @@ function lockForm(){document.querySelectorAll('#form input,#form textarea,#form 
 /* ---------- form ---------- */
 $('chips').innerHTML=SYM.map(k=>`<label><input type="checkbox" id="s-${k}" value="${k}"><span data-t="sym_${k}"></span></label>`).join('');
 function setMoment(m){$('m-'+m).checked=true}
-function autoMoment(){return new Date().getHours()<15?'matin':'soir'}
+function autoMoment(){return now().getHours()<15?'matin':'soir'}
 function resetForm(){
   editing=null;timeEdited=false;momentTouched=false;
   ['f-sys','f-dia','f-pul','f-note'].forEach(i=>$(i).value='');
   SYM.forEach(k=>$('s-'+k).checked=false);
-  $('f-date').value=ymd(new Date());$('f-time').value=nowTime();setMoment(autoMoment());
+  $('f-date').value=ymd(now());$('f-time').value=nowTime();setMoment(autoMoment());
   $('editing').hidden=true;$('cancel-edit').hidden=true;$('save').textContent=t('save');$('err').textContent='';
 }
 $('f-date').addEventListener('input',()=>timeEdited=true);
 $('f-time').addEventListener('input',()=>timeEdited=true);
 document.querySelectorAll('input[name=moment]').forEach(e=>e.addEventListener('change',()=>momentTouched=true));
-setInterval(()=>{if(!timeEdited&&!editing){$('f-date').value=ymd(new Date());$('f-time').value=nowTime();if(!momentTouched)setMoment(autoMoment())}$('today-label').textContent=todayLabel();renderToday()},30000);
+setInterval(()=>{if(!timeEdited&&!editing){$('f-date').value=ymd(now());$('f-time').value=nowTime();if(!momentTouched)setMoment(autoMoment())}$('today-label').textContent=todayLabel();renderToday()},30000);
 
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();if(ro)return;
@@ -370,7 +374,7 @@ $('form').addEventListener('submit',async e=>{
   if(!Number.isFinite(s)||!Number.isFinite(d)||s<60||s>260||d<30||d>160||(p!==null&&(!Number.isFinite(p)||p<30||p>220))){err.textContent=t('errRange');return}
   if(s<=d){err.textContent=t('errOrder');return}
   const custom=timeEdited||!!editing;
-  const date=custom?$('f-date').value:ymd(new Date());
+  const date=custom?$('f-date').value:ymd(now());
   const time=(custom?$('f-time').value:nowTime())||'00:00';
   if(!/^\d{4}-\d\d-\d\d$/.test(date)){err.textContent=t('errDate');return}
   const mEl=document.querySelector('input[name=moment]:checked');
@@ -401,7 +405,7 @@ $('undo').addEventListener('click',async()=>{const r=lastDeleted;$('toast').hidd
 $('history').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit)startEdit(b.dataset.edit);if(b.dataset.del)startDelete(b.dataset.del)});
 
 /* ---------- render ---------- */
-function todayLabel(){const d=new Date();return DAYSL[lang][d.getDay()]+' '+d.getDate()+' '+MONL[lang][d.getMonth()]+' '+d.getFullYear()}
+function todayLabel(){const d=now();return DAYSL[lang][d.getDay()]+' '+d.getDate()+' '+MONL[lang][d.getMonth()]+' '+d.getFullYear()}
 function weekItems(ws){const a=ymd(ws),b=ymd(addDays(ws,6));return items.filter(r=>r.date>=a&&r.date<=b).sort(cmp)}
 function render(){renderResult();renderToday();renderWeek();renderHist();drawChart()}
 
@@ -424,7 +428,7 @@ ${urgent?`<p class="sos">${esc(t('urgent'))}</p>`:''}`;
 }
 
 function renderToday(){
-  const d=ymd(new Date()),td=items.filter(r=>r.date===d).sort(cmp);
+  const d=ymd(now()),td=items.filter(r=>r.date===d).sort(cmp);
   $('today').innerHTML=['matin','soir'].map(m=>{
     const rs=td.filter(r=>r.moment===m),r=rs[rs.length-1];
     return `<div class="trow"><span class="tm">${esc(t(m))}</span>${r?`<span class="tv z-${zone(r.sys,r.dia)}"><b>${esc(bp(r))}</b> <small>${esc(r.time)}${rs.length>1?' · ×'+rs.length:''}</small></span>`:`<span class="todo">${esc(t('todo'))}</span>`}</div>`;
@@ -446,7 +450,7 @@ const sign=x=>(x>0?'+':'')+x;
 function renderWeek(){
   const ws=weekStart,we=addDays(ws,6);
   $('week-label').textContent=t('weekOf',{a:fmtDM(ws),b:fmtDM(we)});
-  $('next').disabled=ymd(ws)>=ymd(monday(new Date()));
+  $('next').disabled=ymd(ws)>=ymd(monday(now()));
   const s=stats(ws);
   $('copy').disabled=!s;$('send').disabled=!s;$('copy-msg').textContent='';$('report-text').hidden=true;
   if(!s){$('stats').innerHTML=`<p class="none mute">${esc(t('noData'))}</p>`;$('zones').innerHTML='';$('symlist').innerHTML='';return}
@@ -505,7 +509,7 @@ function drawChart(){
   const lo=Math.min(50,Math.floor((minD-10)/10)*10),hi=Math.max(160,Math.ceil((maxS+10)/10)*10);
   const y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
   let g='';
-  const tdIdx=Math.round((parse(ymd(new Date()))-weekStart)/864e5);
+  const tdIdx=Math.round((parse(ymd(now()))-weekStart)/864e5);
   if(tdIdx>=0&&tdIdx<7)g+=`<rect class="td" x="${pl+cw*tdIdx}" y="${pt}" width="${cw}" height="${H-pt-pb}" rx="8"/>`;
   g+=`<rect class="bd" x="${pl}" y="${y(135)}" width="${W-pl-pr}" height="${y(100)-y(135)}"/><rect class="bd" x="${pl}" y="${y(85)}" width="${W-pl-pr}" height="${y(60)-y(85)}"/>`;
   for(let v=Math.ceil(lo/20)*20;v<=hi;v+=20)g+=`<line class="gl" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
@@ -530,7 +534,16 @@ const ro2=new ResizeObserver(()=>{if(Math.abs($('chartbox').clientWidth-chartW)>
 ro2.observe($('chartbox'));
 
 $('prev').addEventListener('click',()=>{weekStart=addDays(weekStart,-7);render()});
-$('next').addEventListener('click',()=>{const n=addDays(weekStart,7);if(ymd(n)<=ymd(monday(new Date()))){weekStart=n;render()}});
+$('next').addEventListener('click',()=>{const n=addDays(weekStart,7);if(ymd(n)<=ymd(monday(now()))){weekStart=n;render()}});
+
+function showOff(){$('off-state').textContent=offH?t('offState',{h:(offH>0?'+':'')+offH}):''}
+function shiftOff(d){
+  offH=Math.max(-12,Math.min(12,offH+d));try{localStorage.setItem(OFFK,String(offH))}catch(e){}
+  if(!editing){timeEdited=false;$('f-date').value=ymd(now());$('f-time').value=nowTime();if(!momentTouched)setMoment(autoMoment())}
+  weekStart=monday(now());showOff();$('today-label').textContent=todayLabel();render();
+}
+$('off-minus').addEventListener('click',()=>shiftOff(-1));
+$('off-plus').addEventListener('click',()=>shiftOff(1));
 
 /* ---------- static parts & language ---------- */
 function renderStatic(){
@@ -545,7 +558,7 @@ function applyLang(){
   $('prev').textContent=lang==='ar'?'›':'‹';$('next').textContent=lang==='ar'?'‹':'›';
   $('prev').setAttribute('aria-label',t('prevW'));$('next').setAttribute('aria-label',t('nextW'));
   $('save').textContent=t(editing?'update':'save');
-  $('today-label').textContent=todayLabel();setStatus(statusKey);renderStatic();render();
+  $('today-label').textContent=todayLabel();setStatus(statusKey);showOff();renderStatic();render();
 }
 $('lang').addEventListener('click',()=>{lang=lang==='ar'?'fr':'ar';try{localStorage.setItem(LANGK,lang)}catch(e){}applyLang()});
 
@@ -557,7 +570,7 @@ async function shareText(txt,title){
 $('send').addEventListener('click',()=>{const txt=reportText();if(txt)shareText(txt,t('weekT'))});
 function backupJson(){return JSON.stringify({carnet:'tension',v:1,items:items.slice().sort(cmp)})}
 $('bk-send').addEventListener('click',async()=>{
-  const txt=backupJson(),name='sauvegarde-tension-'+ymd(new Date())+'.json';
+  const txt=backupJson(),name='sauvegarde-tension-'+ymd(now())+'.json';
   try{const f=new File([txt],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:t('bkT')});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
