@@ -88,10 +88,11 @@ aside{display:grid;gap:18px}
 .pv{margin:6px 0 10px;font-size:20px}
 .msg{margin:10px 0 0}
 .empty{font-size:20px;margin:8px 0 0}
-.trow{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);font-size:20px}
+.trow{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:20px}
 .trow:first-of-type{border-top:0}
 .tm{font-weight:700}.tv b{color:var(--zc);direction:ltr;unicode-bidi:isolate}.tv small{color:var(--mute);font-size:15px}
 .todo{color:var(--mute)}
+.tl{display:grid;gap:6px;justify-items:end}
 </style>
 <section id="entry" class="band">
   <div class="wrap">
@@ -430,8 +431,8 @@ ${urgent?`<p class="sos">${esc(t('urgent'))}</p>`:''}`;
 function renderToday(){
   const d=ymd(now()),td=items.filter(r=>r.date===d).sort(cmp);
   $('today').innerHTML=['matin','soir'].map(m=>{
-    const rs=td.filter(r=>r.moment===m),r=rs[rs.length-1];
-    return `<div class="trow"><span class="tm">${esc(t(m))}</span>${r?`<span class="tv z-${zone(r.sys,r.dia)}"><b>${esc(bp(r))}</b> <small>${esc(r.time)}${rs.length>1?' · ×'+rs.length:''}</small></span>`:`<span class="todo">${esc(t('todo'))}</span>`}</div>`;
+    const rs=td.filter(r=>r.moment===m);
+    return `<div class="trow"><span class="tm">${esc(t(m))}</span>${rs.length?`<span class="tl">${rs.map(r=>`<span class="tv z-${zone(r.sys,r.dia)}"><b>${esc(bp(r))}</b> <small>${esc(r.time)}${r.pul!==null?' · '+esc(t('pulseV',{p:r.pul})):''}</small></span>`).join('')}</span>`:`<span class="todo">${esc(t('todo'))}</span>`}</div>`;
   }).join('');
 }
 
