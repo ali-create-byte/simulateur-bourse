@@ -73,9 +73,7 @@ header h1{font-size:clamp(36px,6vw,52px)}
 .chips input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .seg input:focus-visible+span,.chips input:focus-visible+span{outline:3px solid var(--z3);outline-offset:2px}
 .when{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.when input,#f-note{width:100%;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--field);min-height:48px}
-#f-note{min-height:64px;resize:vertical}
-.fix{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:10px 0 0;color:var(--mute);font-size:15px}.fix .ghost{min-height:44px;padding:6px 14px;color:var(--ink);background:var(--field);direction:ltr}#off-state{font-weight:700;color:var(--ink)}
+.when input{width:100%;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--field);min-height:48px}
 #err{color:var(--z5);font-weight:700;margin:12px 0 0;min-height:1em}
 #editing{background:var(--field);border-radius:12px;padding:10px 14px;font-weight:700;margin:0 0 12px}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
@@ -100,9 +98,9 @@ aside{display:grid;gap:18px}
       <h2 data-t="newTitle">Nouvelle mesure</h2>
       <p id="editing" hidden></p>
       <div class="nums">
-        <div class="num"><label for="f-sys" data-t="sys">Haut</label><small data-t="sysS">systolique</small><input id="f-sys" type="number" inputmode="numeric" pattern="[0-9]*" min="60" max="260" placeholder="120"></div>
-        <div class="num"><label for="f-dia" data-t="dia">Bas</label><small data-t="diaS">diastolique</small><input id="f-dia" type="number" inputmode="numeric" pattern="[0-9]*" min="30" max="160" placeholder="75"></div>
-        <div class="num"><label for="f-pul" data-t="pul">Pouls</label><small data-t="pulS">facultatif</small><input id="f-pul" type="number" inputmode="numeric" pattern="[0-9]*" min="30" max="220" placeholder="70"></div>
+        <div class="num"><label for="f-sys" data-t="sys">Haut</label><small data-t="sysS">systolique</small><input id="f-sys" type="number" inputmode="numeric" pattern="[0-9]*" min="60" max="260"></div>
+        <div class="num"><label for="f-dia" data-t="dia">Bas</label><small data-t="diaS">diastolique</small><input id="f-dia" type="number" inputmode="numeric" pattern="[0-9]*" min="30" max="160"></div>
+        <div class="num"><label for="f-pul" data-t="pul">Pouls</label><small data-t="pulS">facultatif</small><input id="f-pul" type="number" inputmode="numeric" pattern="[0-9]*" min="30" max="220"></div>
       </div>
       <span class="lab" id="mom-l" data-t="moment">Moment</span>
       <div class="seg" role="radiogroup" aria-labelledby="mom-l">
@@ -113,11 +111,8 @@ aside{display:grid;gap:18px}
         <div><label class="lab" for="f-date" data-t="date">Date</label><input id="f-date" type="date"></div>
         <div><label class="lab" for="f-time" data-t="time">Heure</label><input id="f-time" type="time"></div>
       </div>
-      <p class="fix"><span data-t="fixT">L’heure n’est pas la bonne ?</span><button class="ghost" id="off-minus" type="button">−1 h</button><button class="ghost" id="off-plus" type="button">+1 h</button><span id="off-state"></span></p>
       <span class="lab" data-t="symT">Vous ressentez quelque chose ?</span>
       <div class="chips" id="chips"></div>
-      <label class="lab" for="f-note" data-t="note">Note</label>
-      <textarea id="f-note" maxlength="300" data-tp="noteP"></textarea>
       <p id="err" role="alert"></p>
       <div class="actions">
         <button class="btn" id="save" type="submit" data-t="save">Enregistrer</button>
@@ -356,7 +351,7 @@ function setMoment(m){$('m-'+m).checked=true}
 function autoMoment(){return now().getHours()<15?'matin':'soir'}
 function resetForm(){
   editing=null;timeEdited=false;momentTouched=false;
-  ['f-sys','f-dia','f-pul','f-note'].forEach(i=>$(i).value='');
+  ['f-sys','f-dia','f-pul'].forEach(i=>$(i).value='');
   SYM.forEach(k=>$('s-'+k).checked=false);
   $('f-date').value=ymd(now());$('f-time').value=nowTime();setMoment(autoMoment());
   $('editing').hidden=true;$('cancel-edit').hidden=true;$('save').textContent=t('save');$('err').textContent='';
@@ -380,7 +375,7 @@ $('form').addEventListener('submit',async e=>{
   if(!/^\d{4}-\d\d-\d\d$/.test(date)){err.textContent=t('errDate');return}
   const mEl=document.querySelector('input[name=moment]:checked');
   const r=clean({id:editing?editing.id:newId(),date,time,moment:mEl?mEl.value:(+time.slice(0,2)<15?'matin':'soir'),sys:s,dia:d,pul:p,
-    sym:SYM.filter(k=>$('s-'+k).checked),note:$('f-note').value.trim(),at:editing?editing.at:Date.now()});
+    sym:SYM.filter(k=>$('s-'+k).checked),note:editing?editing.note:'',at:editing?editing.at:Date.now()});
   const btn=$('save');btn.disabled=true;
   try{await put(r);lastSaved=r.id;resetForm();weekStart=monday(parse(r.date));render();$('result').scrollIntoView({block:'nearest'})}
   catch(x){writeErr(x)}
@@ -389,8 +384,8 @@ $('form').addEventListener('submit',async e=>{
 $('cancel-edit').addEventListener('click',resetForm);
 function startEdit(id){
   const r=items.find(x=>x.id===id);if(!r||ro)return;
-  editing={id:r.id,at:r.at};timeEdited=true;momentTouched=true;
-  $('f-sys').value=r.sys;$('f-dia').value=r.dia;$('f-pul').value=r.pul??'';$('f-note').value=r.note;
+  editing={id:r.id,at:r.at,note:r.note};timeEdited=true;momentTouched=true;
+  $('f-sys').value=r.sys;$('f-dia').value=r.dia;$('f-pul').value=r.pul??'';
   $('f-date').value=r.date;$('f-time').value=r.time;setMoment(r.moment);
   SYM.forEach(k=>$('s-'+k).checked=r.sym.includes(k));
   $('editing').textContent=t('editing',{d:whenTxt(r)+' '+r.time});$('editing').hidden=false;
@@ -537,14 +532,6 @@ ro2.observe($('chartbox'));
 $('prev').addEventListener('click',()=>{weekStart=addDays(weekStart,-7);render()});
 $('next').addEventListener('click',()=>{const n=addDays(weekStart,7);if(ymd(n)<=ymd(monday(now()))){weekStart=n;render()}});
 
-function showOff(){$('off-state').textContent=offH?t('offState',{h:(offH>0?'+':'')+offH}):''}
-function shiftOff(d){
-  offH=Math.max(-12,Math.min(12,offH+d));try{localStorage.setItem(OFFK,String(offH))}catch(e){}
-  if(!editing){timeEdited=false;$('f-date').value=ymd(now());$('f-time').value=nowTime();if(!momentTouched)setMoment(autoMoment())}
-  weekStart=monday(now());showOff();$('today-label').textContent=todayLabel();render();
-}
-$('off-minus').addEventListener('click',()=>shiftOff(-1));
-$('off-plus').addEventListener('click',()=>shiftOff(1));
 
 /* ---------- static parts & language ---------- */
 function renderStatic(){
@@ -559,7 +546,7 @@ function applyLang(){
   $('prev').textContent=lang==='ar'?'›':'‹';$('next').textContent=lang==='ar'?'‹':'›';
   $('prev').setAttribute('aria-label',t('prevW'));$('next').setAttribute('aria-label',t('nextW'));
   $('save').textContent=t(editing?'update':'save');
-  $('today-label').textContent=todayLabel();setStatus(statusKey);showOff();renderStatic();render();
+  $('today-label').textContent=todayLabel();setStatus(statusKey);renderStatic();render();
 }
 $('lang').addEventListener('click',()=>{lang=lang==='ar'?'fr':'ar';try{localStorage.setItem(LANGK,lang)}catch(e){}applyLang()});
 
